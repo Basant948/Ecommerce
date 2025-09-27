@@ -1,0 +1,189 @@
+﻿@{
+    ViewBag.Title = "Checkout";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container mt-4">
+    <h2>Checkout</h2>
+
+    <div class="row mt-4">
+        <!-- Order Summary -->
+        <div class="col-md-5 order-md-2 mb-4">
+            <div class="card">
+                <div class="card-header">
+                    <h4 class="d-flex justify-content-between align-items-center mb-0">
+                        <span>Your order</span>
+                        <span class="badge bg-secondary rounded-pill" id="cartItemCount">0 items</span>
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <ul class="list-group mb-3" id="orderSummaryItems">
+                        <!-- Cart items will be loaded here -->
+                    </ul>
+
+                    <div class="card p-2 mb-3">
+                        <div class="d-flex justify-content-between">
+                            <span>Subtotal</span>
+                            <span id="orderSubtotal">$0.00</span>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <span>Shipping</span>
+                            <span id="orderShipping">$0.00</span>
+                        </div>
+                        <hr>
+                        <div class="d-flex justify-content-between">
+                            <strong>Total</strong>
+                            <strong id="orderTotal">$0.00</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Checkout Form -->
+        <div class="col-md-7 order-md-1">
+            <div class="card">
+                <div class="card-header">
+                    <h4>Delivery Information</h4>
+                </div>
+                <div class="card-body">
+                    <form id="checkoutForm">
+                        <div class="mb-3">
+                            <label for="address" class="form-label">Delivery Address</label>
+                            <textarea class="form-control" id="address" rows="3" required></textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="paymentMethod" class="form-label">Payment Method</label>
+                            <select class="form-select" id="paymentMethod" required>
+                                <option value="">Select payment method</option>
+                                <option value="Cash">Cash on Delivery</option>
+                                <option value="Paypal">PayPal</option>
+                                <option value="Credit card">Credit Card</option>
+                            </select>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-lg w-100" id="placeOrderBtn">
+                            Place Order
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let currentCartData = null;
+
+        // Load cart and update summary
+        function fetchCartData() {
+            const token = localStorage.getItem("authToken");
+
+            fetch(`https://localhost:44339/api/Cart`, {
+                method: "GET",
+                headers: {
+                    "Authorization": `Bearer ${token}`
+                }
+            })
+            .then(res => {
+                if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+                return res.json();
+            })
+            .then(data => {
+                if (!data || !data.cartItems || data.cartItems.length === 0) {
+                    window.location.href = "/Carts/Cart";
+                    return;
+                }
+
+                currentCartData = data; // store for placing order
+                updateOrderSummary(data);
+            })
+            .catch(err => {
+                console.error("Error loading cart:", err);
+                alert("Failed to load cart: " + err.message);
+            });
+        }
+
+        // Display order summary on page
+        function updateOrderSummary(data) {
+            const cartItems = data.cartItems;
+            const cartSummary = document.getElementById("orderSummaryItems");
+            const totalAmountElem = document.getElementById("orderTotal");
+            const checkoutItems = document.getElementById("checkoutItems");
+
+            cartSummary.innerHTML = '';
+            let total = 0;
+
+            cartItems.forEach(item => {
+                const itemTotal = item.product.price * item.quantity;
+                total += itemTotal;
+
+                cartSummary.innerHTML += `
+                    <li class="list-group-item d-flex justify-content-between lh-sm">
+                        <div>
+                            <h6 class="my-0">${item.product.name}</h6>
+                            <small class="text-muted">Qty: ${item.quantity}</small>
+                        </div>
+                        <span class="text-muted">$${(item.product.price * item.quantity).toFixed(2)}</span>
+                    </li>
+                `;
+            });
+
+            document.getElementById("orderSubtotal").textContent = `$${data.subTotal.toFixed(2)}`;
+            document.getElementById("orderShipping").textContent = `$${data.shippingFee.toFixed(2)}`;
+            totalAmountElem.textContent = `$${total.toFixed(2)}`;
+        }
+
+        // Handle place order
+        function placeOrder(event) {
+            event.preventDefault();
+
+            const token = localStorage.getItem("authToken");
+
+            if (!currentCartData || !currentCartData.cartItems) {
+                alert("No cart data found.");
+                return;
+            }
+
+            // Format product identifiers as required (e.g., "1-2-5-3")
+            const productIdentifiers = currentCartData.cartItems
+                .map(item => `${item.product.id}-${item.quantity}`)
+                .join('-');
+
+            const orderData = {
+                productIdentifiers: productIdentifiers,
+                deliveryAddress: document.getElementById("address").value,
+                paymentMethod: document.getElementById("paymentMethod").value
+            };
+
+            fetch("https://localhost:44339/api/Orders", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${token}`
+                },
+                body: JSON.stringify(orderData)
+            })
+            .then(response => {
+                if (!response.ok) throw new Error(`Order failed. Status: ${response.status}`);
+                return response.json();
+            })
+            .then(result => {
+                alert("Order placed successfully!");
+                window.location.href = "/Order/OrderConfirmation"; // adjust route as needed
+            })
+            .catch(error => {
+                console.error("Order error:", error);
+                alert("Failed to place order: " + error.message);
+            });
+        }
+
+        // Run on page load
+        window.onload = function () {
+            fetchCartData();
+            document.getElementById("checkoutForm").addEventListener("submit", placeOrder);
+        };
+    </script>
+}

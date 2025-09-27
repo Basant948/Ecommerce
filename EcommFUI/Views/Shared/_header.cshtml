@@ -1,0 +1,112 @@
+﻿<header class="site-header">
+    <nav class="navbar navbar-expand-lg navbar-light bg-light">
+        <div class="container">
+            <a class="navbar-brand" href="/">Your E-commerce Site</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <!-- Left side navigation items -->
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/">Home</a>
+                    </li>
+                    <!-- Admin-only links (hidden by default) -->
+                    <li class="nav-item d-none" id="productsLink">
+                        <a class="nav-link" href="/Product/Prod">Products</a>
+                    </li>
+                    <li class="nav-item d-none" id="allorderLink">
+                        <a class="nav-link" href="/Order/Adminorder">All Orders</a>
+                    </li>
+                    <li class="nav-item d-none" id="userManagementLink">
+                        <a class="nav-link" href="/Admin/UserManagement">User Management</a>
+                    </li>
+                    <!-- Regular user links (hidden by default) -->
+                    <li class="nav-item d-none" id="myorderLink">
+                        <a class="nav-link" href="/Order/Myorder">My Orders</a>
+                    </li>
+                    <li class="nav-item d-none" id="cartLink">
+                        <a class="nav-link" href="/Carts/Cart">Cart</a>
+                    </li>
+                </ul>
+
+                <!-- Right side auth buttons (visible when logged out) -->
+                <div class="d-flex" id="authButtons">
+                    <a href="/Account/Login" class="btn btn-outline-primary me-2">Login</a>
+                    <a href="/Account/Register" class="btn btn-outline-success">Register</a>
+                </div>
+
+                <!-- User dropdown (visible when logged in) -->
+                <div class="d-none" id="userLoggedIn">
+                    <div class="dropdown">
+                        <button class="btn btn-outline-secondary dropdown-toggle" type="button" id="userDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-person-circle"></i> <span id="welcomeUser">User</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
+                            <li><a class="dropdown-item" href="/Account/Profile">Profile</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="javascript:void(0);" onclick="logout()">Logout</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+</header>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const token = localStorage.getItem('authToken');
+        const userData = JSON.parse(localStorage.getItem('userData') || '{}');
+
+        if (token) {
+            // User is logged in - hide auth buttons, show user dropdown
+            document.getElementById('authButtons').classList.add('d-none');
+            document.getElementById('userLoggedIn').classList.remove('d-none');
+
+            // Display user's name if available
+            if (userData && (userData.firstName || userData.lastName)) {
+                document.getElementById('welcomeUser').textContent =
+                    `${userData.firstName || ''} ${userData.lastName || ''}`.trim();
+            }
+
+            // Check if user is admin
+            if (userData && userData.role === 'admin') {
+                // Show admin links
+                document.getElementById('productsLink').classList.remove('d-none');
+                document.getElementById('userManagementLink').classList.remove('d-none');
+                document.getElementById('allorderLink').classList.remove('d-none');
+
+                // Hide regular user links
+                document.getElementById('myorderLink').classList.add('d-none');
+                document.getElementById('cartLink').classList.add('d-none');
+            } else {
+                // Show regular user links
+                document.getElementById('myorderLink').classList.remove('d-none');
+                document.getElementById('cartLink').classList.remove('d-none');
+
+                // Hide admin links
+                document.getElementById('productsLink').classList.add('d-none');
+                document.getElementById('userManagementLink').classList.add('d-none');
+                document.getElementById('allorderLink').classList.add('d-none');
+            }
+        } else {
+            // User is logged out - only show Home link
+            document.getElementById('authButtons').classList.remove('d-none');
+            document.getElementById('userLoggedIn').classList.add('d-none');
+
+            // Hide all other navigation items except Home
+            document.getElementById('productsLink').classList.add('d-none');
+            document.getElementById('userManagementLink').classList.add('d-none');
+            document.getElementById('allorderLink').classList.add('d-none');
+            document.getElementById('myorderLink').classList.add('d-none');
+            document.getElementById('cartLink').classList.add('d-none');
+        }
+    });
+
+    function logout() {
+        localStorage.removeItem('authToken');
+        localStorage.removeItem('userData');
+        window.location.href = '/Account/Login';
+    }
+</script>

@@ -1,0 +1,187 @@
+﻿@{
+    ViewData["Title"] = "Manage Products";
+}
+
+<h2>Manage Products</h2>
+
+<button id="addProductBtn" class="btn btn-primary mb-3">
+    <i class="bi bi-plus-circle"></i> Add Product
+</button>
+
+<div class="table-responsive">
+    <table class="table table-striped table-hover table-bordered shadow-sm" id="productTable">
+        <thead class="table-dark">
+            <tr>
+                <th>Name</th>
+                <th>Brand</th>
+                <th>Category</th>
+                <th>Price</th>
+                <th>Created</th>
+                <th>Image</th>
+                <th class="text-center">Actions</th>
+            </tr>
+        </thead>
+        <tbody id="productBody">
+            <!-- Products will be injected here -->
+        </tbody>
+    </table>
+</div>
+
+
+
+<!-- Optional: Create/Edit form -->
+<div id="productFormDiv" style="display:none;">
+    <h3 id="formTitle">Add Product</h3>
+    <form id="productForm">
+        <input type="hidden" id="productId">
+        <input type="text" id="name" placeholder="Name" required class="form-control mb-2">
+        <input type="text" id="brand" placeholder="Brand" required class="form-control mb-2">
+
+        <!-- Category Input with Datalist -->
+        <input type="text" id="category" list="categoryOptions"
+               placeholder="Select or type category" required class="form-control mb-2">
+        <datalist id="categoryOptions">
+            <option value="Mobile"></option>
+            <option value="Computers"></option>
+            <option value="Accessories"></option>
+            <option value="Printers"></option>
+            <option value="Cameras"></option>
+            <option value="Others"></option>
+        </datalist>
+
+        <input type="number" id="price" placeholder="Price" required class="form-control mb-2">
+        <textarea id="description" placeholder="Description" class="form-control mb-2"></textarea>
+        <input type="file" id="image" class="form-control mb-2">
+        <button type="submit" class="btn btn-primary">Save</button>
+        <button type="button" onclick="cancelEdit()" class="btn btn-secondary">Cancel</button>
+    </form>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const token = localStorage.getItem('authToken');
+            const userData = JSON.parse(localStorage.getItem('userData') || '{}');
+            const productTable = document.getElementById('productBody');
+            const productFormDiv = document.getElementById('productFormDiv');
+            const productForm = document.getElementById('productForm');
+
+            // Load Products
+            function loadProducts() {
+                fetch('https://localhost:44339/api/Product', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                })
+                    .then(res => res.json())
+                    .then(data => {
+                        const products = data.products || data.Products;
+                        productTable.innerHTML = '';
+                        products.forEach(p => {
+                            const tr = document.createElement('tr');
+                              tr.innerHTML = `
+        <td>${p.name}</td>
+        <td>${p.brand}</td>
+        <td>${p.category}</td>
+        <td>$${p.price}</td>
+        <td>${p.createdAT?.split('T')[0]}</td>
+        <td><img src="https://localhost:44339/Images/Products/${p.imageFileName}" width="60" height="60" style="border-radius: 5px; margin: 5px;"></td>
+        <td>
+            <button onclick="editProduct(${p.id})">Edit</button>
+            <button onclick="deleteProduct(${p.id})">Delete</button>
+        </td>`;
+
+                            productTable.appendChild(tr);
+                        });
+                    });
+            }
+
+            // Show Add Product form
+            document.getElementById('addProductBtn').addEventListener('click', () => {
+                document.getElementById('productId').value = '';
+                productForm.reset();
+                document.getElementById('formTitle').innerText = 'Add Product';
+                productFormDiv.style.display = 'block';
+            });
+
+            // Cancel Edit/Add
+            window.cancelEdit = () => {
+                productFormDiv.style.display = 'none';
+                productForm.reset();
+            };
+
+            // Submit form (Add/Update)
+        productForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            const formData = new FormData();
+            const id = document.getElementById('productId').value;
+
+            formData.append('Name', document.getElementById('name').value);
+            formData.append('Brand', document.getElementById('brand').value);
+            formData.append('Category', document.getElementById('category').value);
+            formData.append('Price', document.getElementById('price').value);
+            formData.append('Description', document.getElementById('description').value);
+            const file = document.getElementById('image').files[0];
+            if (file) formData.append('ImageFile', file); // Use correct key that your API expects
+
+            const url = id ? `https://localhost:44339/api/Product/${id}` : 'https://localhost:44339/api/Product';
+            const method = id ? 'PUT' : 'POST';
+
+            fetch(url, {
+                method: method,
+                headers: {
+                    'Authorization': 'Bearer ' + token
+                    // Do not add 'Content-Type' here – fetch will auto-set it for FormData
+                },
+                body: formData
+            })
+                .then(res => {
+                    if (!res.ok) return res.json().then(data => { throw data; });
+                    return res.json();
+                })
+                .then(() => {
+                    loadProducts();
+                    productFormDiv.style.display = 'none';
+                    productForm.reset();
+                })
+                .catch(err => alert("Error: " + (err?.title || JSON.stringify(err))));
+        });
+
+
+            // Edit Product
+            window.editProduct = (id) => {
+                fetch(`https://localhost:44339/api/Product/${id}`, {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                })
+                    .then(res => res.json())
+                    .then(p => {
+                        document.getElementById('productId').value = p.id;
+                        document.getElementById('name').value = p.name;
+                        document.getElementById('brand').value = p.brand;
+                        document.getElementById('category').value = p.category;
+                        document.getElementById('price').value = p.price;
+                        document.getElementById('description').value = p.description;
+                        document.getElementById('formTitle').innerText = 'Edit Product';
+                        productFormDiv.style.display = 'block';
+                    });
+            };
+
+            // Delete Product
+            window.deleteProduct = (id) => {
+                if (confirm('Are you sure you want to delete this product?')) {
+                    fetch(`https://localhost:44339/api/Product/${id}`, {
+                        method: 'DELETE',
+                        headers: { 'Authorization': 'Bearer ' + token }
+                    })
+                        .then(res => {
+                            if (!res.ok) throw new Error('Delete failed');
+                            loadProducts();
+                        })
+                        .catch(err => alert(err.message));
+                }
+            };
+
+            // Initial Load
+            loadProducts();
+        });
+    </script>
+}

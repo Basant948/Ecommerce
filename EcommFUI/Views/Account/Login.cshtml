@@ -1,0 +1,95 @@
+﻿@{
+    ViewData["Title"] = "Login";
+}
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <h2 class="mb-4">Login</h2>
+            <form id="loginForm">
+                <div class="mb-3">
+                    <input type="email" class="form-control" placeholder="Email" id="email" required>
+                    <div class="text-danger small mt-1" id="emailError"></div>
+                </div>
+
+                <div class="mb-3">
+                    <input type="password" class="form-control" placeholder="Password" id="password" required>
+                    <div class="text-danger small mt-1" id="passwordError"></div>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100" id="loginBtn">
+                    <span id="loginText">Login</span>
+                    <span id="loginSpinner" class="spinner-border spinner-border-sm d-none"></span>
+                </button>
+
+                <div class="text-danger small mt-2" id="generalError"></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            // Clear previous errors
+            document.getElementById('emailError').textContent = '';
+            document.getElementById('passwordError').textContent = '';
+            document.getElementById('generalError').textContent = '';
+
+            // Show loading
+            const btn = document.getElementById('loginBtn');
+            const text = document.getElementById('loginText');
+            const spinner = document.getElementById('loginSpinner');
+            btn.disabled = true;
+            text.classList.add('d-none');
+            spinner.classList.remove('d-none');
+
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+
+            try {
+                // The Login endpoint expects query parameters, not form data
+                const response = await fetch(`https://localhost:44339/api/Account/Login?email=${encodeURIComponent(email)}&password=${encodeURIComponent(password)}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    // Save token and redirect
+                    localStorage.setItem('authToken', result.jwToken);
+                    localStorage.setItem('userData', JSON.stringify(result.user));
+                    window.location.href = '/';
+                } else {
+                    // Handle validation errors
+                    if (result.errors) {
+                        Object.keys(result.errors).forEach(key => {
+                            const errorMsg = result.errors[key][0];
+                            if (key.toLowerCase() === 'error') {
+                                document.getElementById('generalError').textContent = errorMsg;
+                            } else if (key.toLowerCase() === 'password') {
+                                document.getElementById('passwordError').textContent = errorMsg;
+                            } else if (key.toLowerCase() === 'email') {
+                                document.getElementById('emailError').textContent = errorMsg;
+                            }
+                        });
+                    } else {
+                        document.getElementById('generalError').textContent = 'Login failed. Please check your credentials.';
+                    }
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+                document.getElementById('generalError').textContent = 'Network error occurred. Please try again.';
+            } finally {
+                btn.disabled = false;
+                text.classList.remove('d-none');
+                spinner.classList.add('d-none');
+            }
+        });
+    </script>
+}
